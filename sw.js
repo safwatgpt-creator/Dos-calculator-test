@@ -1,4 +1,4 @@
-const CACHE = 'dose-calc-v2';
+const CACHE = 'dose-calc-v4';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-180.png'];
 
 self.addEventListener('install', (event) => {
@@ -20,17 +20,39 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-    if (event.request.method !== 'GET') return;
-    event.respondWith(
-        caches.match(event.request, { ignoreSearch: true }).then((hit) => {
-            if (hit) return hit;
-            return fetch(event.request)
+    const request = event.request;
+    if (request.method !== 'GET') return;
+
+    const isPage = request.mode === 'navigate' || request.destination === 'document';
+
+    if (isPage) {
+        // A page load goes to the network first, so a new upload shows up on the next
+        // launch while online, and falls back to the saved copy when there is no network.
+        event.respondWith(
+            fetch(request)
                 .then((response) => {
                     const copy = response.clone();
-                    caches.open(CACHE).then((cache) => cache.put(event.request, copy)).catch(() => {});
+                    caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
                     return response;
                 })
-                .catch(() => caches.match('./index.html', { ignoreSearch: true }));
-        }),
+                .catch(() =>
+                    caches
+                        .match(request, { ignoreSearch: true })
+                        .then((hit) => hit || caches.match('./index.html', { ignoreSearch: true })),
+                ),
+        );
+        return;
+    }
+
+    event.respondWith(
+        caches.match(request, { ignoreSearch: true }).then(
+            (hit) =>
+                hit ||
+                fetch(request).then((response) => {
+                    const copy = response.clone();
+                    caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
+                    return response;
+                }),
+        ),
     );
 });
