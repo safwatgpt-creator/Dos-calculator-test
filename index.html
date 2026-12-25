@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>מחשבון מינון ונפח למשיכה</title>
+<meta name="description" content="מחשבון בדיקה: שלושה נתונים מתוך ארבעה, והרביעי מחושב. גרסת בדיקה, לא לשימוש קליני.">
+<meta name="theme-color" content="#fdfcfb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="מחשבון מינון">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" href="./icon-192.png">
+<style>
+    :root {
+        --ink: #4d3533;
+        --ink-2: rgba(77, 53, 51, 0.7);
+        --ink-3: rgba(77, 53, 51, 0.5);
+        --ink-4: rgba(77, 53, 51, 0.2);
+        --hairline: rgba(77, 53, 51, 0.1);
+        --page: #fdfcfb;
+        --raised: #f6f2ef;
+        --teal: #73a89a;
+        --teal-wash: rgba(115, 168, 154, 0.1);
+        --red: #ed313e;
+        --red-wash: rgba(237, 49, 62, 0.1);
+        --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--page); }
+    body {
+        font-family: var(--font);
+        color: var(--ink);
+        -webkit-text-size-adjust: 100%;
+    }
+    .app {
+        max-width: 620px;
+        margin: 0 auto;
+        padding: calc(18px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));
+    }
+    .head h1 {
+        margin: 0;
+        font-size: 26px;
+        line-height: 1.2;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+    }
+    .head .badge {
+        margin: 6px 0 0;
+        font-size: 13px;
+        color: var(--ink-2);
+    }
+    .head .intro {
+        margin: 14px 0 0;
+        font-size: 15px;
+        line-height: 1.5;
+        color: var(--ink-2);
+    }
+    .warn {
+        margin: 16px 0 0;
+        padding: 12px 14px;
+        border-radius: 8px;
+        background: var(--raised);
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--ink-2);
+    }
+    .warn strong { display: block; color: var(--ink); font-size: 13px; margin-bottom: 2px; }
+
+    .result { margin: 14px 0 0; padding: 14px 16px; border-radius: 8px; }
+    .result.is-ok { background: var(--teal-wash); }
+    .result.is-empty { background: var(--raised); }
+    .result.is-error { background: var(--red-wash); }
+    .result .cap { margin: 0; font-size: 13px; line-height: 20px; color: var(--ink-2); }
+    .result .msg { margin: 0; font-size: 14px; line-height: 22px; color: var(--ink-2); }
+    .result.is-error .msg { color: var(--red); }
+    .deriv { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+    .deriv-row { display: flex; align-items: baseline; gap: 10px; }
+    .deriv-label { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 20px; color: var(--ink-2); }
+    .deriv-value { flex: 0 0 auto; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+    .deriv-op { flex: 0 0 14px; text-align: center; font-size: 14px; line-height: 20px; color: var(--ink-3); }
+    .deriv-answer { border-top: 1px solid var(--hairline); padding-top: 8px; margin-top: 4px; }
+    .deriv-answer .deriv-label { font-size: 14px; font-weight: 600; color: var(--ink); }
+    .deriv-answer-value { flex: 0 0 auto; font-size: 28px; line-height: 34px; font-weight: 600; color: var(--teal); letter-spacing: -0.01em; white-space: nowrap; }
+    .answer-unit { font-size: 16px; }
+    .note { margin: 8px 0 0; font-size: 13px; line-height: 20px; color: var(--ink-2); }
+
+    .fields { margin-top: 18px; }
+    .field { padding: 14px 0; border-top: 1px solid var(--hairline); }
+    .field:first-child { border-top: 0; padding-top: 4px; }
+    .field-label { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+    .field-index { font-size: 12px; color: var(--ink-3); min-width: 12px; }
+    .input-row { display: flex; align-items: center; gap: 10px; }
+    .input {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 44px;
+        padding: 0 12px;
+        border: 1px solid var(--ink-4);
+        border-radius: 4px;
+        background: #fff;
+        color: var(--ink);
+        font-family: var(--font);
+        font-size: 18px;
+        font-weight: 600;
+        text-align: start;
+        -webkit-appearance: none;
+        appearance: none;
+    }
+    .input::placeholder { color: var(--ink-4); font-weight: 400; }
+    .input:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 2px var(--teal-wash); }
+    .suffix { flex: 0 0 auto; font-size: 14px; color: var(--ink-2); }
+    .field.is-computed .input { border-color: var(--teal); }
+    .field-computed { margin: 8px 0 0; font-size: 16px; line-height: 22px; font-weight: 600; color: var(--teal); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .chip {
+        flex: 1 1 auto;
+        min-height: 44px;
+        padding: 0 12px;
+        border: 1px solid var(--ink-4);
+        border-radius: 4px;
+        background: #fff;
+        color: var(--ink);
+        font-family: var(--font);
+        font-size: 14px;
+        cursor: pointer;
+    }
+    .chip[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 600; }
+    .actions { padding-top: 12px; }
+    .clear {
+        min-height: 44px;
+        padding: 0 16px;
+        border: 1px solid var(--ink-4);
+        border-radius: 4px;
+        background: #fff;
+        color: var(--ink);
+        font-family: var(--font);
+        font-size: 14px;
+        cursor: pointer;
+    }
+    .group { margin-top: 26px; }
+    .group h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+    .group p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+    .group p + p { margin-top: 8px; }
+    details { margin-top: 10px; border-top: 1px solid var(--hairline); padding-top: 10px; }
+    summary { font-size: 14px; font-weight: 600; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+    .case { padding: 10px 0; border-bottom: 1px solid var(--hairline); }
+    .case:last-child { border-bottom: 0; }
+    .case-top { display: flex; align-items: baseline; gap: 8px; }
+    .case-title { flex: 1 1 auto; font-size: 13px; font-weight: 600; }
+    .case-status { flex: 0 0 auto; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+    .case.is-pass .case-status { color: var(--teal); }
+    .case-detail { margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-2); }
+    footer { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--hairline); font-size: 12px; line-height: 1.6; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<main class="app">
+    <header class="head">
+        <h1>מחשבון מינון ונפח למשיכה</h1>
+        <p class="badge">גרסת בדיקה</p>
+        <p class="intro">מזינים שלושה מתוך ארבעה נתונים, והרביעי מחושב.</p>
+    </header>
+
+    <div class="warn" role="note">
+        <strong>גרסת בדיקה</strong>
+        אין להסתמך על החישוב למתן תרופה לפני שהצוות המוסמך במחלקה בדק אותו.
+    </div>
+
+    <section id="result" class="result is-empty" aria-live="polite"></section>
+
+    <section class="fields">
+        <div class="field" id="row-dose">
+            <label class="field-label" for="in-dose"><span class="field-index">1</span><span>מינון שנדרש</span></label>
+            <div class="input-row">
+                <input class="input" id="in-dose" type="text" inputmode="decimal" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="0">
+                <span class="suffix" id="sfx-dose">מיליגרם</span>
+            </div>
+            <div class="chips" role="group" aria-label="יחידת מידה למינון">
+                <button class="chip" type="button" data-field="dose" data-unit="g" aria-pressed="false">גרם</button>
+                <button class="chip" type="button" data-field="dose" data-unit="mg" aria-pressed="true">מיליגרם</button>
+                <button class="chip" type="button" data-field="dose" data-unit="mcg" aria-pressed="false">מיקרוגרם</button>
+            </div>
+            <p class="field-computed" id="cmp-dose" hidden></p>
+        </div>
+
+        <div class="field" id="row-labelAmount">
+            <label class="field-label" for="in-amount"><span class="field-index">2</span><span>כמות החומר הפעיל בתווית</span></label>
+            <div class="input-row">
+                <input class="input" id="in-amount" type="text" inputmode="decimal" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="0">
+                <span class="suffix" id="sfx-amount">מיליגרם</span>
+            </div>
+            <div class="chips" role="group" aria-label="יחידת מידה לכמות בתווית">
+                <button class="chip" type="button" data-field="labelAmount" data-unit="g" aria-pressed="false">גרם</button>
+                <button class="chip" type="button" data-field="labelAmount" data-unit="mg" aria-pressed="true">מיליגרם</button>
+                <button class="chip" type="button" data-field="labelAmount" data-unit="mcg" aria-pressed="false">מיקרוגרם</button>
+            </div>
+            <p class="field-computed" id="cmp-labelAmount" hidden></p>
+        </div>
+
+        <div class="field" id="row-labelVolume">
+            <label class="field-label" for="in-volume"><span class="field-index">3</span><span>נפח התמיסה בתווית</span></label>
+            <div class="input-row">
+                <input class="input" id="in-volume" type="text" inputmode="decimal" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="0">
+                <span class="suffix">מ״ל</span>
+            </div>
+            <p class="field-computed" id="cmp-labelVolume" hidden></p>
+        </div>
+
+        <div class="field" id="row-drawVolume">
+            <label class="field-label" for="in-draw"><span class="field-index">4</span><span>נפח למשיכה</span></label>
+            <div class="input-row">
+                <input class="input" id="in-draw" type="text" inputmode="decimal" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="0">
+                <span class="suffix">מ״ל</span>
+            </div>
+            <p class="field-computed" id="cmp-drawVolume" hidden></p>
+        </div>
+
+        <div class="actions">
+            <button class="clear" type="button" id="clear">ניקוי כל הנתונים</button>
+        </div>
+    </section>
+
+    <section class="group">
+        <h2>הנוסחה</h2>
+        <p>נפח למשיכה = מינון שנדרש × נפח התמיסה בתווית ÷ כמות החומר הפעיל בתווית. כל נתון יכול להיות החסר, והמחשבון מבודד אותו באותה נוסחה.</p>
+        <p>החישוב מדויק, לא מקורב: אין עיגול בשקט. כשהתוצאה אינה נגמרת, היא מוצגת מעוגלת ומסומנת כך, עם הערך המדויק.</p>
+        <details id="checks">
+            <summary id="checksSummary">בדיקות</summary>
+            <div id="checksBody"></div>
+        </details>
+    </section>
+
+    <footer>
+        נבדק ב־25 בדצמבר 2026. אין כאן נתוני מטופלים, שמות או מינונים שמורים, וכל מה שמוקלד נשאר במכשיר ולא נשלח לשום מקום.
+        אחרי הוספה למסך הבית האפליקציה נפתחת גם בלי אינטרנט.
+    </footer>
+</main>
+
+<script type="module">
+// Exact dose / volume arithmetic for the four-field calculator.
+// Every quantity is a rational number held as BigInt numerator and denominator,
+// so the result is never silently rounded by floating point.
+const MASS_UNITS = ['g', 'mg', 'mcg'];
+const MASS_UNIT_LABEL = {
+    g: 'גרם',
+    mg: 'מיליגרם',
+    mcg: 'מיקרוגרם',
+};
+const MASS_UNIT_SHORT = {
+    g: 'ג׳',
+    mg: 'מ״ג',
+    mcg: 'מק״ג',
+};
+const ML = 'מ״ל';
+const FIELD_ORDER = ['dose', 'labelAmount', 'labelVolume', 'drawVolume'];
+const FIELD_LABEL = {
+    dose: 'מינון שנדרש',
+    labelAmount: 'כמות החומר הפעיל בתווית',
+    labelVolume: 'נפח התמיסה בתווית',
+    drawVolume: 'נפח למשיכה',
+};
+const FIELD_KIND = {
+    dose: 'mass',
+    labelAmount: 'mass',
+    labelVolume: 'volume',
+    drawVolume: 'volume',
+};
+const MCG_PER_UNIT = { g: 1000000n, mg: 1000n, mcg: 1n };
+function gcd(a, b) {
+    let x = a < 0n ? -a : a;
+    let y = b < 0n ? -b : b;
+    while (y) {
+        const t = x % y;
+        x = y;
+        y = t;
+    }
+    return x;
+}
+function rat(n, d) {
+    if (d === 0n)
+        throw new Error('zero denominator');
+    const sign = d < 0n ? -1n : 1n;
+    const g = gcd(n, d) || 1n;
+    return { n: (n * sign) / g, d: (d * sign) / g };
+}
+const mul = (a, b) => rat(a.n * b.n, a.d * b.d);
+const div = (a, b) => {
+    if (b.n === 0n)
+        throw new Error('divide by zero');
+    return rat(a.n * b.d, a.d * b.n);
+};
+/** Parses a positive decimal typed by hand. Accepts a comma as the decimal separator. */
+function parseAmount(raw) {
+    const s = raw.trim().replace(/[,\u066B\uFF0C]/g, '.');
+    if (!s)
+        return null;
+    const m = /^(?:(\d+)(?:\.(\d*))?|\.(\d+))$/.exec(s);
+    if (!m)
+        return null;
+    let intPart;
+    let fracPart;
+    if (m[3] !== undefined) {
+        intPart = '0';
+        fracPart = m[3];
+    }
+    else {
+        intPart = m[1];
+        fracPart = m[2] ?? '';
+    }
+    const digits = (intPart + fracPart).replace(/^0+(?=\d)/, '');
+    return rat(BigInt(digits || '0'), 10n ** BigInt(fracPart.length));
+}
+/**
+ * Writes a rational as a decimal. It reports whether the text is the exact value;
+ * when the decimal does not terminate, the text is rounded and flagged.
+ */
+function formatRat(r, maxDecimals = 6) {
+    const negative = r.n < 0n;
+    const n = negative ? -r.n : r.n;
+    const d = r.d;
+    const intPart = n / d;
+    let rem = n % d;
+    if (rem === 0n) {
+        return { text: (negative ? '-' : '') + intPart.toString(), rounded: false, value: r };
+    }
+    let digits = '';
+    let exact = false;
+    while (digits.length < maxDecimals) {
+        rem *= 10n;
+        digits += (rem / d).toString();
+        rem %= d;
+        if (rem === 0n) {
+            exact = true;
+            break;
+        }
+    }
+    let text = intPart.toString() + '.' + digits;
+    let rounded = false;
+    if (!exact) {
+        const nextDigit = (rem * 10n) / d;
+        if (nextDigit >= 5n) {
+            const arr = (intPart.toString() + digits).split('');
+            let carry = 1;
+            for (let i = arr.length - 1; i >= 0 && carry; i -= 1) {
+                const v = Number(arr[i]) + carry;
+                arr[i] = String(v % 10);
+                carry = v >= 10 ? 1 : 0;
+            }
+            const joined = (carry ? '1' : '') + arr.join('');
+            const intLen = joined.length - digits.length;
+            text = joined.slice(0, intLen) + '.' + joined.slice(intLen);
+        }
+        rounded = true;
+    }
+    if (rounded && /^0(\.0+)?$/.test(text)) {
+        return formatRat(r, maxDecimals + 6);
+    }
+    if (negative)
+        text = '-' + text;
+    const fraction = !exact && d <= 100000n ? `${r.n}/${r.d}` : undefined;
+    return { text, rounded, fraction, value: r };
+}
+function readField(raw, factor) {
+    if (!raw.trim())
+        return { state: 'empty' };
+    const parsed = parseAmount(raw);
+    if (!parsed)
+        return { state: 'bad' };
+    if (parsed.n === 0n)
+        return { state: 'zero' };
+    return { state: 'ok', value: rat(parsed.n * factor, parsed.d) };
+}
+function compute(inputs) {
+    const parsed = {
+        dose: readField(inputs.dose, MCG_PER_UNIT[inputs.doseUnit]),
+        labelAmount: readField(inputs.labelAmount, MCG_PER_UNIT[inputs.labelUnit]),
+        labelVolume: readField(inputs.labelVolume, 1n),
+        drawVolume: readField(inputs.drawVolume, 1n),
+    };
+    for (const key of FIELD_ORDER) {
+        const p = parsed[key];
+        if (p.state === 'bad' || p.state === 'zero') {
+            return { status: 'bad-field', field: key, reason: p.state };
+        }
+    }
+    const known = FIELD_ORDER.filter((key) => parsed[key].state === 'ok');
+    if (known.length > 3)
+        return { status: 'too-many' };
+    if (known.length < 3)
+        return { status: 'too-few', known: known.length };
+    const missing = FIELD_ORDER.find((key) => parsed[key].state === 'empty');
+    if (!missing)
+        return { status: 'too-few', known: known.length };
+    const base = (key) => {
+        const p = parsed[key];
+        if (p.state !== 'ok')
+            throw new Error(`field ${key} is not known`);
+        return p.value;
+    };
+    // Base units are micrograms for masses and millilitres for volumes.
+    let result;
+    switch (missing) {
+        case 'drawVolume':
+            result = div(mul(base('dose'), base('labelVolume')), base('labelAmount'));
+            break;
+        case 'dose':
+            result = div(mul(base('drawVolume'), base('labelAmount')), base('labelVolume'));
+            break;
+        case 'labelAmount':
+            result = div(mul(base('dose'), base('labelVolume')), base('drawVolume'));
+            break;
+        case 'labelVolume':
+            result = div(mul(base('drawVolume'), base('labelAmount')), base('dose'));
+            break;
+    }
+    const missingUnit = missing === 'dose' ? inputs.doseUnit : missing === 'labelAmount' ? inputs.labelUnit : null;
+    const displayRat = missingUnit
+        ? rat(result.n, result.d * MCG_PER_UNIT[missingUnit])
+        : result;
+    const shown = (key) => {
+        const unit = key === 'dose' ? inputs.doseUnit : key === 'labelAmount' ? inputs.labelUnit : null;
+        const value = unit ? rat(base(key).n, base(key).d * MCG_PER_UNIT[unit]) : base(key);
+        const f = formatRat(value);
+        return { text: f.text, unit: unit ? MASS_UNIT_SHORT[unit] : ML };
+    };
+    // The three known quantities, in the order the arithmetic applies them.
+    const order = missing === 'drawVolume'
+        ? ['dose', 'labelVolume', 'labelAmount']
+        : missing === 'dose'
+            ? ['drawVolume', 'labelAmount', 'labelVolume']
+            : missing === 'labelAmount'
+                ? ['dose', 'labelVolume', 'drawVolume']
+                : ['drawVolume', 'labelAmount', 'dose'];
+    const operands = order.map((key) => {
+        const value = shown(key);
+        return { key, text: value.text, unit: value.unit };
+    });
+    let concentration = null;
+    if (missing !== 'labelAmount' && missing !== 'labelVolume') {
+        const perMl = div(base('labelAmount'), base('labelVolume'));
+        concentration = formatRat(rat(perMl.n, perMl.d * MCG_PER_UNIT[inputs.labelUnit]));
+    }
+    return {
+        status: 'ok',
+        field: missing,
+        fmt: formatRat(displayRat),
+        unitLabel: missingUnit ? MASS_UNIT_SHORT[missingUnit] : ML,
+        operands,
+        concentration,
+        concentrationLabel: MASS_UNIT_SHORT[inputs.labelUnit],
+    };
+}
+
+
+// One list of checked cases, used both by the test runner and by the page's own
+// checks route, so what the page shows is what was tested.
+const CASE_LIST = [
+    {
+        id: 'draw',
+        group: 'ארבעת המצבים',
+        title: 'חסר נפח למשיכה',
+        inputs: { dose: '500', doseUnit: 'mg', labelAmount: '1', labelUnit: 'g', labelVolume: '10', drawVolume: '' },
+        expect: { status: 'ok', field: 'drawVolume', text: '5', unit: ML, rounded: false },
+    },
+    {
+        id: 'dose',
+        group: 'ארבעת המצבים',
+        title: 'חסר מינון',
+        inputs: { dose: '', doseUnit: 'mg', labelAmount: '250', labelUnit: 'mg', labelVolume: '5', drawVolume: '2' },
+        expect: { status: 'ok', field: 'dose', text: '100', unit: 'מ״ג', rounded: false },
+    },
+    {
+        id: 'amount',
+        group: 'ארבעת המצבים',
+        title: 'חסרה כמות החומר הפעיל',
+        inputs: { dose: '600', doseUnit: 'mg', labelAmount: '', labelUnit: 'mg', labelVolume: '10', drawVolume: '3' },
+        expect: { status: 'ok', field: 'labelAmount', text: '2000', unit: 'מ״ג', rounded: false },
+    },
+    {
+        id: 'volume',
+        group: 'ארבעת המצבים',
+        title: 'חסר נפח התמיסה בתווית',
+        inputs: { dose: '250', doseUnit: 'mg', labelAmount: '500', labelUnit: 'mg', labelVolume: '', drawVolume: '1' },
+        expect: { status: 'ok', field: 'labelVolume', text: '2', unit: ML, rounded: false },
+    },
+    {
+        id: 'mcg-mg',
+        group: 'יחידות מעורבות',
+        title: 'מינון במיקרוגרם, תווית במיליגרם',
+        inputs: { dose: '250', doseUnit: 'mcg', labelAmount: '0.5', labelUnit: 'mg', labelVolume: '1', drawVolume: '' },
+        expect: { status: 'ok', field: 'drawVolume', text: '0.5', unit: ML, rounded: false },
+    },
+    {
+        id: 'g-mg',
+        group: 'יחידות מעורבות',
+        title: 'מינון בגרם, תווית במיליגרם',
+        inputs: { dose: '0.75', doseUnit: 'g', labelAmount: '500', labelUnit: 'mg', labelVolume: '4', drawVolume: '' },
+        expect: { status: 'ok', field: 'drawVolume', text: '6', unit: ML, rounded: false },
+    },
+    {
+        id: 'answer-mcg',
+        group: 'יחידות מעורבות',
+        title: 'המינון החסר מוצג במיקרוגרם',
+        inputs: { dose: '', doseUnit: 'mcg', labelAmount: '100', labelUnit: 'mcg', labelVolume: '1', drawVolume: '0.2' },
+        expect: { status: 'ok', field: 'dose', text: '20', unit: 'מק״ג', rounded: false },
+    },
+    {
+        id: 'comma',
+        group: 'יחידות מעורבות',
+        title: 'נקודה עשרונית שהוקלדה כפסיק',
+        inputs: { dose: '0,5', doseUnit: 'g', labelAmount: '250', labelUnit: 'mg', labelVolume: '5', drawVolume: '' },
+        expect: { status: 'ok', field: 'drawVolume', text: '10', unit: ML, rounded: false },
+    },
+    {
+        id: 'third',
+        group: 'עיגול',
+        title: 'תוצאה שאינה נגמרת',
+        inputs: { dose: '100', doseUnit: 'mg', labelAmount: '300', labelUnit: 'mg', labelVolume: '10', drawVolume: '' },
+        expect: { status: 'ok', field: 'drawVolume', text: '3.333333', unit: ML, rounded: true },
+    },
+    {
+        id: 'exact-decimal',
+        group: 'עיגול',
+        title: 'תוצאה מדויקת עם ספרות אחרי הנקודה',
+        inputs: { dose: '5', doseUnit: 'mg', labelAmount: '250', labelUnit: 'mg', labelVolume: '10', drawVolume: '' },
+        expect: { status: 'ok', field: 'drawVolume', text: '0.2', unit: ML, rounded: false },
+    },
+    {
+        id: 'tiny',
+        group: 'עיגול',
+        title: 'תוצאה קטנה מאוד אינה מוצגת כאפס',
+        inputs: { dose: '1', doseUnit: 'mcg', labelAmount: '1', labelUnit: 'g', labelVolume: '10', drawVolume: '' },
+        expect: { status: 'ok', field: 'drawVolume', text: '0.00001', unit: ML, rounded: false },
+    },
+    {
+        id: 'two-empty',
+        group: 'קלט שגוי',
+        title: 'שני שדות ריקים',
+        inputs: { dose: '500', doseUnit: 'mg', labelAmount: '1', labelUnit: 'g', labelVolume: '', drawVolume: '' },
+        expect: { status: 'too-few' },
+    },
+    {
+        id: 'four-filled',
+        group: 'קלט שגוי',
+        title: 'ארבעה שדות מלאים',
+        inputs: { dose: '500', doseUnit: 'mg', labelAmount: '1', labelUnit: 'g', labelVolume: '10', drawVolume: '5' },
+        expect: { status: 'too-many' },
+    },
+    {
+        id: 'text',
+        group: 'קלט שגוי',
+        title: 'טקסט במקום מספר',
+        inputs: { dose: 'abc', doseUnit: 'mg', labelAmount: '250', labelUnit: 'mg', labelVolume: '5', drawVolume: '2' },
+        expect: { status: 'bad-field', field: 'dose' },
+    },
+    {
+        id: 'zero',
+        group: 'קלט שגוי',
+        title: 'אפס בנפח התווית',
+        inputs: { dose: '250', doseUnit: 'mg', labelAmount: '500', labelUnit: 'mg', labelVolume: '0', drawVolume: '1' },
+        expect: { status: 'bad-field', field: 'labelVolume' },
+    },
+    {
+        id: 'negative',
+        group: 'קלט שגוי',
+        title: 'מספר שלילי',
+        inputs: { dose: '250', doseUnit: 'mg', labelAmount: '500', labelUnit: 'mg', labelVolume: '2', drawVolume: '-5' },
+        expect: { status: 'bad-field', field: 'drawVolume' },
+    },
+];
+const CASES = CASE_LIST;
+function valueUnit(raw, unit) {
+    return `${raw.trim()} ${unit}`;
+}
+function inputsSummary(inputs) {
+    const parts = [];
+    if (inputs.dose.trim())
+        parts.push(`${inputs.dose.trim()} ${MASS_UNIT_SHORT[inputs.doseUnit]}`);
+    if (inputs.labelAmount.trim())
+        parts.push(`${inputs.labelAmount.trim()} ${MASS_UNIT_SHORT[inputs.labelUnit]}`);
+    if (inputs.labelVolume.trim())
+        parts.push(`${inputs.labelVolume.trim()} ${ML}`);
+    if (inputs.drawVolume.trim())
+        parts.push(`${inputs.drawVolume.trim()} ${ML}`);
+    return parts.join(', ');
+}
+function outcomeText(outcome) {
+    switch (outcome.status) {
+        case 'ok':
+            return `${outcome.fmt.text} ${outcome.unitLabel}${outcome.fmt.rounded ? ' (מעוגל)' : ''}`;
+        case 'too-few':
+            return 'חסרים שדות';
+        case 'too-many':
+            return 'ארבעה שדות מלאים';
+        case 'bad-field':
+            return `קלט שגוי: ${FIELD_LABEL[outcome.field]}`;
+    }
+}
+function passes(outcome, expect) {
+    if (outcome.status !== expect.status)
+        return false;
+    if (outcome.status === 'ok' && expect.status === 'ok') {
+        return (outcome.field === expect.field &&
+            outcome.fmt.text === expect.text &&
+            outcome.unitLabel === expect.unit &&
+            outcome.fmt.rounded === expect.rounded);
+    }
+    if (outcome.status === 'bad-field' && expect.status === 'bad-field') {
+        return outcome.field === expect.field;
+    }
+    return true;
+}
+function runCases() {
+    return CASES.map((testCase) => {
+        const outcome = compute(testCase.inputs);
+        const pass = passes(outcome, testCase.expect);
+        const expected = testCase.expect.status === 'ok'
+            ? `${testCase.expect.text} ${testCase.expect.unit}`
+            : testCase.expect.status === 'too-few'
+                ? 'חסרים שדות'
+                : testCase.expect.status === 'too-many'
+                    ? 'ארבעה שדות מלאים'
+                    : `קלט שגוי: ${FIELD_LABEL[testCase.expect.field]}`;
+        return {
+            id: testCase.id,
+            group: testCase.group,
+            title: testCase.title,
+            detail: `${inputsSummary(testCase.inputs)} ← ${expected}; בפועל ${outcomeText(outcome)}`,
+            pass,
+        };
+    });
+}
+
+
+const state = { dose: '', doseUnit: 'mg', labelAmount: '', labelUnit: 'mg', labelVolume: '', drawVolume: '' };
+
+const FIELDS = [
+    { key: 'dose', inputId: 'in-dose', computedId: 'cmp-dose', rowId: 'row-dose', suffixId: 'sfx-dose', unitKey: 'doseUnit', mass: true },
+    { key: 'labelAmount', inputId: 'in-amount', computedId: 'cmp-labelAmount', rowId: 'row-labelAmount', suffixId: 'sfx-amount', unitKey: 'labelUnit', mass: true },
+    { key: 'labelVolume', inputId: 'in-volume', computedId: 'cmp-labelVolume', rowId: 'row-labelVolume', unitKey: null, mass: false },
+    { key: 'drawVolume', inputId: 'in-draw', computedId: 'cmp-drawVolume', rowId: 'row-drawVolume', unitKey: null, mass: false },
+];
+
+function mk(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+function clearNode(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+}
+
+function derivationRow(labelText, valueText, opText) {
+    const row = mk('div', 'deriv-row');
+    row.appendChild(mk('span', 'deriv-label', labelText));
+    row.appendChild(mk('span', 'deriv-value', valueText));
+    row.appendChild(mk('span', 'deriv-op', opText));
+    return row;
+}
+
+function renderResult(outcome) {
+    const panel = document.getElementById('result');
+    clearNode(panel);
+    panel.className = 'result';
+
+    if (outcome.status === 'ok') {
+        panel.classList.add('is-ok');
+        panel.appendChild(mk('p', 'cap', 'החישוב'));
+        const deriv = mk('div', 'deriv');
+        outcome.operands.forEach((operand, index) => {
+            deriv.appendChild(
+                derivationRow(FIELD_LABEL[operand.key], operand.text + ' ' + operand.unit, index === 0 ? '×' : index === 1 ? '÷' : '='),
+            );
+        });
+        const answer = mk('div', 'deriv-row deriv-answer');
+        answer.appendChild(mk('span', 'deriv-label', FIELD_LABEL[outcome.field]));
+        const value = mk('span', 'deriv-answer-value', outcome.fmt.text + ' ');
+        value.appendChild(mk('span', 'answer-unit', outcome.unitLabel));
+        answer.appendChild(value);
+        deriv.appendChild(answer);
+        panel.appendChild(deriv);
+
+        if (outcome.fmt.rounded) {
+            panel.appendChild(
+                mk('p', 'note', 'התוצאה אינה נגמרת בתצוגה, ולכן היא מוצגת מעוגלת. המדויק: ' + (outcome.fmt.fraction || 'ערך שאינו נגמר')),
+            );
+        }
+        if (outcome.concentration) {
+            panel.appendChild(
+                mk(
+                    'p',
+                    'note',
+                    'ריכוז לפי התווית: ' +
+                        outcome.concentration.text +
+                        ' ' +
+                        outcome.concentrationLabel +
+                        ' ל־1 ' +
+                        ML +
+                        (outcome.concentration.rounded ? ' (מעוגל)' : ''),
+                ),
+            );
+        }
+        return;
+    }
+
+    if (outcome.status === 'bad-field') {
+        panel.classList.add('is-error');
+        panel.appendChild(mk('p', 'cap', FIELD_LABEL[outcome.field]));
+        panel.appendChild(
+            mk(
+                'p',
+                'msg',
+                outcome.reason === 'zero'
+                    ? 'הנתון חייב להיות גדול מאפס.'
+                    : 'הנתון חייב להיות מספר גדול מאפס, בלי אותיות ובלי סימן מינוס.',
+            ),
+        );
+        return;
+    }
+
+    panel.classList.add('is-empty');
+    if (outcome.status === 'too-many') {
+        panel.appendChild(mk('p', 'msg', 'כל ארבעת הנתונים מלאים. נקו נתון אחד כדי לחשב אותו.'));
+        return;
+    }
+    const need = 3 - outcome.known;
+    panel.appendChild(
+        mk(
+            'p',
+            'msg',
+            need === 3
+                ? 'השלימו שלושה נתונים והרביעי יחושב לבד.'
+                : need === 1
+                  ? 'חסר נתון אחד כדי לחשב.'
+                  : 'חסרים ' + need + ' נתונים כדי לחשב.',
+        ),
+    );
+}
+
+function render() {
+    const outcome = compute(state);
+    renderResult(outcome);
+
+    for (const field of FIELDS) {
+        const row = document.getElementById(field.rowId);
+        const computed = document.getElementById(field.computedId);
+        if (outcome.status === 'ok' && outcome.field === field.key) {
+            computed.textContent = '= ' + outcome.fmt.text + ' ' + outcome.unitLabel;
+            computed.hidden = false;
+            row.classList.add('is-computed');
+        } else {
+            computed.hidden = true;
+            computed.textContent = '';
+            row.classList.remove('is-computed');
+        }
+        if (field.unitKey) {
+            document.getElementById(field.suffixId).textContent = MASS_UNIT_LABEL[state[field.unitKey]];
+        }
+    }
+
+    document.querySelectorAll('.chip').forEach((chip) => {
+        const field = FIELDS.find((item) => item.key === chip.dataset.field);
+        const selected = field && field.unitKey && state[field.unitKey] === chip.dataset.unit;
+        chip.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+}
+
+function wireInputs() {
+    for (const field of FIELDS) {
+        const input = document.getElementById(field.inputId);
+        input.value = state[field.key];
+        input.addEventListener('input', () => {
+            state[field.key] = input.value;
+            render();
+        });
+    }
+    document.querySelectorAll('.chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+            const field = FIELDS.find((item) => item.key === chip.dataset.field);
+            if (!field || !field.unitKey) return;
+            state[field.unitKey] = chip.dataset.unit;
+            render();
+        });
+    });
+    document.getElementById('clear').addEventListener('click', () => {
+        state.dose = '';
+        state.labelAmount = '';
+        state.labelVolume = '';
+        state.drawVolume = '';
+        state.doseUnit = 'mg';
+        state.labelUnit = 'mg';
+        for (const field of FIELDS) document.getElementById(field.inputId).value = '';
+        render();
+    });
+}
+
+function renderChecks() {
+    const results = runCases();
+    const passed = results.filter((result) => result.pass).length;
+    document.getElementById('checksSummary').textContent = 'בדיקות: ' + passed + ' מתוך ' + results.length + ' עברו';
+    const body = document.getElementById('checksBody');
+    clearNode(body);
+    for (const result of results) {
+        const item = mk('div', 'case' + (result.pass ? ' is-pass' : ''));
+        const top = mk('div', 'case-top');
+        top.appendChild(mk('span', 'case-title', result.title));
+        top.appendChild(mk('span', 'case-status', result.pass ? 'עבר' : 'נכשל'));
+        item.appendChild(top);
+        item.appendChild(mk('p', 'case-detail', result.detail));
+        body.appendChild(item);
+    }
+}
+
+wireInputs();
+render();
+renderChecks();
+
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+}
+</script>
+</body>
+</html>
